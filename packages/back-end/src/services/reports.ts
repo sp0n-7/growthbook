@@ -17,7 +17,11 @@ import {
   ExperimentReportArgs,
   ExperimentReportVariation,
   MetricSnapshotSettings,
+  ReportInterface,
 } from "../../types/report";
+import { ReqContext } from "../../types/organization";
+import { ApiReqContext } from "../../types/api";
+import { getExperimentById } from "../models/ExperimentModel";
 import {
   ExperimentInterface,
   ExperimentPhase,
@@ -236,4 +240,19 @@ export function getMetricForSnapshot(
         metricSnapshotSettings?.regressionAdjustmentReason ?? "",
     },
   };
+}
+
+export async function assertCanUpdateReport(
+  context: ReqContext | ApiReqContext,
+  report: ReportInterface
+): Promise<void> {
+  const experiment = report.experimentId
+    ? await getExperimentById(context, report.experimentId)
+    : null;
+  if (
+    (report.experimentId && !experiment) ||
+    !context.permissions.canUpdateReport(experiment || {})
+  ) {
+    context.permissions.throwPermissionError();
+  }
 }

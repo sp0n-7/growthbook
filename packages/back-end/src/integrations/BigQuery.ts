@@ -163,13 +163,7 @@ export default class BigQuery extends SqlIntegration {
   getDefaultDatabase() {
     return this.params.projectId || "";
   }
-  getInformationSchemaTable(schema?: string, database?: string): string {
-    return this.generateTablePath(
-      "INFORMATION_SCHEMA.COLUMNS",
-      schema,
-      database
-    );
-  }
+  protected informationSchemaTablePath = "INFORMATION_SCHEMA.COLUMNS";
 
   async listDatasets(): Promise<string[]> {
     const [datasets] = await this.getClient().getDatasets();

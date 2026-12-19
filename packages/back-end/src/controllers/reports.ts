@@ -21,7 +21,10 @@ import { ReportQueryRunner } from "../queryRunners/ReportQueryRunner";
 import { getIntegrationFromDatasourceId } from "../services/datasource";
 import { generateReportNotebook } from "../services/notebook";
 import { getContextFromReq } from "../services/organizations";
-import { reportArgsFromSnapshot } from "../services/reports";
+import {
+  assertCanUpdateReport,
+  reportArgsFromSnapshot,
+} from "../services/reports";
 import { AuthRequest } from "../types/AuthRequest";
 import { getFactTableMap } from "../models/FactTableModel";
 
@@ -137,10 +140,14 @@ export async function getReportsOnExperiment(
   req: AuthRequest<unknown, { id: string }>,
   res: Response
 ) {
-  const { org } = getContextFromReq(req);
+  const context = getContextFromReq(req);
   const { id } = req.params;
 
-  const reports = await getReportsByExperimentId(org.id, id);
+  if (!(await getExperimentById(context, id))) {
+    throw new Error("Could not find experiment");
+  }
+
+  const reports = await getReportsByExperimentId(context, id);
 
   res.status(200).json({
     status: 200,
@@ -152,9 +159,9 @@ export async function getReport(
   req: AuthRequest<null, { id: string }>,
   res: Response
 ) {
-  const { org } = getContextFromReq(req);
+  const context = getContextFromReq(req);
 
-  const report = await getReportById(org.id, req.params.id);
+  const report = await getReportById(context, req.params.id);
 
   if (!report) {
     throw new Error("Unknown report id");
@@ -172,7 +179,7 @@ export async function deleteReport(
 ) {
   const context = getContextFromReq(req);
   const { org } = context;
-  const report = await getReportById(org.id, req.params.id);
+  const report = await getReportById(context, req.params.id);
 
   if (!report) {
     throw new Error("Could not find report");
@@ -206,12 +213,12 @@ export async function refreshReport(
   res: Response
 ) {
   const context = getContextFromReq(req);
-  const { org } = context;
-  const report = await getReportById(org.id, req.params.id);
+  const report = await getReportById(context, req.params.id);
 
   if (!report) {
     throw new Error("Unknown report id");
   }
+  await assertCanUpdateReport(context, report);
 
   const useCache = !req.query["force"];
 
@@ -254,7 +261,7 @@ export async function putReport(
   const context = getContextFromReq(req);
   const { org } = context;
 
-  const report = await getReportById(org.id, req.params.id);
+  const report = await getReportById(context, req.params.id);
 
   if (!report) {
     throw new Error("Unknown report id");
@@ -337,12 +344,12 @@ export async function cancelReport(
   res: Response
 ) {
   const context = getContextFromReq(req);
-  const { org } = context;
   const { id } = req.params;
-  const report = await getReportById(org.id, id);
+  const report = await getReportById(context, id);
   if (!report) {
     throw new Error("Could not cancel query");
   }
+  await assertCanUpdateReport(context, report);
 
   const integration = await getIntegrationFromDatasourceId(
     context,

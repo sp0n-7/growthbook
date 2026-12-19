@@ -8,6 +8,8 @@ import SqlIntegration from "./SqlIntegration";
 export default class Mssql extends SqlIntegration {
   params!: MssqlConnectionParams;
   requiresSchema = false;
+  protected unquotedNameCharacters = "$#@";
+  protected backslashIsLiteralInStrings = true;
   setParams(encryptedParams: string) {
     this.params = decryptDataSourceParams<MssqlConnectionParams>(
       encryptedParams
