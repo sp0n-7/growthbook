@@ -13,6 +13,7 @@ type Row = any;
 export default class Presto extends SqlIntegration {
   params!: PrestoConnectionParams;
   requiresSchema = false;
+  protected backslashIsLiteralInStrings = true;
   setParams(encryptedParams: string) {
     this.params = decryptDataSourceParams<PrestoConnectionParams>(
       encryptedParams

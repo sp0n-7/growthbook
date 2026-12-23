@@ -50,6 +50,9 @@ jobs:
           yarn install
 
           # Stats engine
+          export PIPX_HOME="$RUNNER_TEMP/pipx"
+          export PIPX_BIN_DIR="$RUNNER_TEMP/pipx-bin"
+          echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"
           pip install pipx
           pipx install poetry
         env:

@@ -3,7 +3,10 @@ import { ExperimentSnapshotAnalysis } from "../../types/experiment-snapshot";
 import { Queries, QueryStatus } from "../../types/query";
 import { ExperimentReportResults, ReportInterface } from "../../types/report";
 import { FactTableMap } from "../models/FactTableModel";
-import { getReportById, updateReport } from "../models/ReportModel";
+import {
+  dangerouslyGetReportByIdBypassPermission,
+  updateReport,
+} from "../models/ReportModel";
 import { getSnapshotSettingsFromReportArgs } from "../services/reports";
 import { analyzeExperimentResults } from "../services/stats";
 import {
@@ -79,7 +82,10 @@ export class ReportQueryRunner extends QueryRunner<
     throw new Error("Unsupported report type");
   }
   async getLatestModel(): Promise<ReportInterface> {
-    const obj = await getReportById(this.model.organization, this.model.id);
+    const obj = await dangerouslyGetReportByIdBypassPermission(
+      this.model.organization,
+      this.model.id
+    );
     if (!obj) throw new Error("Could not load report model");
     return obj;
   }

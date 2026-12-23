@@ -287,6 +287,8 @@ export async function getExperiment(
         organization: experiment.organization,
         id: experiment.ideaSource,
       })) || undefined;
+    if (idea && !context.permissions.canReadSingleProjectResource(idea.project))
+      idea = undefined;
   }
 
   const visualChangesets = await findVisualChangesetsByExperiment(
@@ -522,6 +524,18 @@ export async function postExperiments(
     }
   }
 
+  if (data.ideaSource) {
+    const idea = await IdeaModel.findOne({
+      organization: org.id,
+      id: data.ideaSource,
+    });
+    if (
+      !idea ||
+      !context.permissions.canReadSingleProjectResource(idea.project)
+    )
+      throw new Error("Idea not found");
+  }
+
   const obj: Omit<ExperimentInterface, "id"> = {
     organization: data.organization,
     archived: false,
@@ -580,6 +594,14 @@ export async function postExperiments(
     statsEngine: data.statsEngine,
   };
 
+  // Copies only from a source the caller can read; the lookups below aren't read-checked
+  const original = req.query.originalId
+    ? await getExperimentById(context, req.query.originalId)
+    : null;
+  if (req.query.originalId && !original) {
+    throw new Error("Experiment not found");
+  }
+
   try {
     validateVariationIds(obj.variations);
 
@@ -603,9 +625,9 @@ export async function postExperiments(
       context,
     });
 
-    if (req.query.originalId) {
+    if (original) {
       const visualChangesets = await findVisualChangesetsByExperiment(
-        req.query.originalId,
+        original.id,
         org.id
       );
       for (const visualChangeset of visualChangesets) {
@@ -619,7 +641,7 @@ export async function postExperiments(
       }
 
       const urlRedirects = await context.models.urlRedirects.findByExperiment(
-        req.query.originalId
+        original.id
       );
       for (const urlRedirect of urlRedirects) {
         const props: CreateURLRedirectProps = {
@@ -1659,8 +1681,12 @@ export async function getWatchingUsers(
   req: AuthRequest<null, { id: string }>,
   res: Response
 ) {
-  const { org } = getContextFromReq(req);
+  const context = getContextFromReq(req);
+  const { org } = context;
   const { id } = req.params;
+  if (!(await getExperimentById(context, id))) {
+    throw new Error("Experiment not found");
+  }
   const watchers = await getExperimentWatchers(id, org.id);
   res.status(200).json({
     status: 200,

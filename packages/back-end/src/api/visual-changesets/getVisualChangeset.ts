@@ -20,14 +20,15 @@ export const getVisualChangeset = createApiRequestHandler(
       organization.id
     );
 
-    if (!visualChangeset) {
+    // A changeset whose experiment the caller can't read is as missing as no changeset
+    const owner =
+      visualChangeset &&
+      (await getExperimentById(req.context, visualChangeset.experiment));
+    if (!visualChangeset || !owner) {
       throw new Error("Could not find visualChangeset with given ID");
     }
 
-    const experiment =
-      includeExperiment > 0
-        ? await getExperimentById(req.context, visualChangeset.experiment)
-        : null;
+    const experiment = includeExperiment > 0 ? owner : null;
 
     const apiExperiment = experiment
       ? await toExperimentApiInterface(req.context, experiment)

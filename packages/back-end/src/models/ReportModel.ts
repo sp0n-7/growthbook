@@ -5,7 +5,11 @@ import { migrateReport } from "../util/migrations";
 import { ReportInterface } from "../../types/report";
 import { ReqContext } from "../../types/organization";
 import { ApiReqContext } from "../../types/api";
-import { getAllExperiments } from "./ExperimentModel";
+import {
+  getAllExperiments,
+  getExperimentById,
+  getExperimentsByIds,
+} from "./ExperimentModel";
 import { queriesSchema } from "./QueryModel";
 
 const reportSchema = new mongoose.Schema({
@@ -50,7 +54,45 @@ export async function createReport(
   return toInterface(report);
 }
 
-export async function getReportById(
+export function isReportSharedWithUser(
+  report: ReportInterface,
+  userId: string | undefined
+): boolean {
+  if (!report.userId || report.userId === userId) return true;
+  return report.status !== "private";
+}
+
+// Reports have no project of their own; read access follows the experiment.
+export async function canReadReport(
+  context: ReqContext | ApiReqContext,
+  report: ReportInterface
+): Promise<boolean> {
+  if (!isReportSharedWithUser(report, context.userId)) return false;
+  if (!report.experimentId) return true;
+  return !!(await getExperimentById(context, report.experimentId));
+}
+
+async function filterReadableReports(
+  context: ReqContext | ApiReqContext,
+  reports: ReportInterface[]
+): Promise<ReportInterface[]> {
+  const experimentIds = Array.from(
+    new Set(reports.map((r) => r.experimentId || "").filter(Boolean))
+  );
+  const readable = new Set(
+    experimentIds.length
+      ? (await getExperimentsByIds(context, experimentIds)).map((e) => e.id)
+      : []
+  );
+  return reports.filter(
+    (r) =>
+      isReportSharedWithUser(r, context.userId) &&
+      (!r.experimentId || readable.has(r.experimentId))
+  );
+}
+
+// For system callers with no user to check, like query runners.
+export async function dangerouslyGetReportByIdBypassPermission(
   organization: string,
   id: string
 ): Promise<ReportInterface | null> {
@@ -60,6 +102,17 @@ export async function getReportById(
   });
 
   return report ? toInterface(report) : null;
+}
+
+export async function getReportById(
+  context: ReqContext | ApiReqContext,
+  id: string
+): Promise<ReportInterface | null> {
+  const report = await dangerouslyGetReportByIdBypassPermission(
+    context.org.id,
+    id
+  );
+  return report && (await canReadReport(context, report)) ? report : null;
 }
 
 export async function getReportsByOrg(
@@ -80,15 +133,20 @@ export async function getReportsByOrg(
       (r) => r.experimentId && expIds.has(r.experimentId)
     );
   }
-  return reports;
+  return filterReadableReports(context, reports);
 }
 
 export async function getReportsByExperimentId(
-  organization: string,
+  context: ReqContext | ApiReqContext,
   experimentId: string
 ): Promise<ReportInterface[]> {
-  return (await ReportModel.find({ organization, experimentId })).map((r) =>
-    toInterface(r)
+  const reports = await ReportModel.find({
+    organization: context.org.id,
+    experimentId,
+  });
+  return filterReadableReports(
+    context,
+    reports.map((r) => toInterface(r))
   );
 }
 

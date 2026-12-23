@@ -39,6 +39,7 @@ import {
   editFeatureRule,
   getAllFeaturesWithLinkedExperiments,
   getFeature,
+  getFeatureProjectsByIds,
   hasArchivedFeatures,
   migrateDraft,
   publishRevision,
@@ -169,11 +170,6 @@ export async function getPayloadParamsFromApiKey(
   }
   // Old, legacy API Key
   else {
-    let projectFilter = "";
-    if (typeof req.query?.project === "string") {
-      projectFilter = req.query.project;
-    }
-
     const {
       organization,
       secret,
@@ -191,9 +187,10 @@ export async function getPayloadParamsFromApiKey(
       );
     }
 
-    if (project && !projectFilter) {
-      projectFilter = project;
-    }
+    // A key limited to one project can't pick another with `?project=`
+    const projectFilter =
+      project ||
+      (typeof req.query?.project === "string" ? req.query.project : "");
 
     return {
       organization,
@@ -1661,9 +1658,19 @@ export async function getDraftandReviewRevisions(
     "changes-requested",
     "pending-review",
   ]);
+  const projects = await getFeatureProjectsByIds(
+    context,
+    Array.from(new Set(revisions.map((r) => r.featureId)))
+  );
   res.status(200).json({
     status: 200,
-    revisions,
+    revisions: revisions.filter(
+      (r) =>
+        projects.has(r.featureId) &&
+        context.permissions.canReadSingleProjectResource(
+          projects.get(r.featureId)
+        )
+    ),
   });
 }
 
