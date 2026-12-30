@@ -72,6 +72,7 @@ import { recordRevisionUpdate } from "back-end/src/services/featureRevisionEvent
 import { resolveHoldoutExperimentToLink } from "back-end/src/services/holdouts";
 import {
   enableFootprintEnvironments,
+  insertNewRule,
   resolveLinkTargetVersion,
   scopeLinkedRefRule,
 } from "back-end/src/util/revisionRuleOps";
@@ -268,7 +269,7 @@ function linkDraftChanges(
     footprint,
   );
   return {
-    rules: [...cloneDeep(revision.rules ?? []), scopedRule],
+    rules: insertNewRule(cloneDeep(revision.rules ?? []), scopedRule),
     ...(environmentsEnabled && { environmentsEnabled }),
   };
 }

@@ -198,7 +198,7 @@ import {
 } from "back-end/src/services/attributes";
 import { canLandArchivedState } from "back-end/src/revisions/archiveTransition";
 import {
-  insertRuleBefore,
+  insertNewRule,
   moveFlatRule,
   stampRuleForEnvs,
   updateRuleById,
@@ -3376,7 +3376,7 @@ export async function postFeatureRule(
 
   const existingRules = cloneDeep(revision.rules ?? []);
   const ruleAdditionChanges = {
-    rules: insertRuleBefore(existingRules, stampedRule, insertBeforeRuleId),
+    rules: insertNewRule(existingRules, stampedRule, insertBeforeRuleId),
   };
   await assertValidRevisionRulePrerequisites(context, feature, revision, {
     before: existingRules,

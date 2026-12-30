@@ -159,6 +159,20 @@ export function insertRuleBefore(
   return [...rules.slice(0, idx), rule, ...rules.slice(idx)];
 }
 
+// Citizen (DATA-121): a new experiment rule that applies to production goes
+// above the existing rules, where none of them can shadow it. Every other new
+// rule is placed as upstream places it.
+export function insertNewRule(
+  rules: FeatureRule[],
+  rule: FeatureRule,
+  anchorRuleId?: string,
+): FeatureRule[] {
+  if (rule.type === "experiment-ref" && ruleAppliesToEnv(rule, "production")) {
+    return [rule, ...rules];
+  }
+  return insertRuleBefore(rules, rule, anchorRuleId);
+}
+
 // Remove a rule by its stable id. Removes globally regardless of scope,
 // including pending rules (`environments: []`).
 export function removeRuleById(
