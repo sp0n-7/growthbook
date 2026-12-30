@@ -1,7 +1,7 @@
 import omit from "lodash/omit";
 import { FeatureInterface, FeatureRule } from "shared/types/feature";
 import { FeatureRevisionInterface } from "shared/types/feature-revision";
-import { ruleAppliesToEnv } from "shared/util";
+import { goesAboveExistingRules, ruleAppliesToEnv } from "shared/util";
 
 /**
  * Env-scoped CRUD helpers for the v2 flat `FeatureRule[]` array.
@@ -160,16 +160,13 @@ export function insertRuleBefore(
 }
 
 // Citizen (DATA-121): a new experiment rule that applies to production goes
-// above the existing rules, where none of them can shadow it. Every other new
-// rule is placed as upstream places it.
+// first. Every other new rule is placed as upstream places it.
 export function insertNewRule(
   rules: FeatureRule[],
   rule: FeatureRule,
   anchorRuleId?: string,
 ): FeatureRule[] {
-  if (rule.type === "experiment-ref" && ruleAppliesToEnv(rule, "production")) {
-    return [rule, ...rules];
-  }
+  if (goesAboveExistingRules(rule)) return [rule, ...rules];
   return insertRuleBefore(rules, rule, anchorRuleId);
 }
 

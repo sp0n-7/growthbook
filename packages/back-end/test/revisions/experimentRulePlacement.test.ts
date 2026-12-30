@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import type { Response } from "express";
 import type { OrganizationInterface } from "shared/types/organization";
 import type { FeatureRule } from "shared/types/feature";
+import { autoMerge } from "shared/util";
 import {
   postFeatureExperimentRefRule,
   postFeatureRule,
@@ -311,5 +312,66 @@ describe("insertNewRule", () => {
     expect(
       ids(insertNewRule(existingRules, force as FeatureRule, "fr_staging")),
     ).toEqual(["fr_everywhere", "fr_new", "fr_staging"]);
+  });
+});
+
+// A linked experiment's draft is published when the experiment starts, which
+// can be after someone else has published a change to the same feature.
+describe("publishing a draft after the live rules have changed", () => {
+  const added = (rule: Record<string, unknown>, id = "fr_new") =>
+    ({ id, ...rule }) as FeatureRule;
+  const base = { version: 1, defaultValue: "a", rules: existingRules };
+  const [everywhere, staging] = existingRules;
+  const edited = { ...everywhere, value: "edited" } as FeatureRule;
+  const publish = (live: FeatureRule[], draft: FeatureRule[]) => {
+    const merge = autoMerge(
+      { version: 2, defaultValue: "a", rules: live },
+      base,
+      { version: 3, defaultValue: "a", rules: draft },
+      ["production", "staging"],
+      {},
+    );
+    return merge.success ? (merge.result.rules ?? []).map((r) => r.id) : null;
+  };
+
+  it("keeps a production experiment rule first", () => {
+    const rule = added(experimentRule({ allEnvironments: true }));
+    expect(publish([edited, staging], [rule, everywhere, staging])).toEqual([
+      "fr_new",
+      "fr_everywhere",
+      "fr_staging",
+    ]);
+  });
+
+  it("puts it above an experiment rule published in the meantime", () => {
+    const scope: Scope = {
+      allEnvironments: false,
+      environments: ["production"],
+    };
+    const earlier = added(experimentRule(scope), "fr_earlier");
+    const rule = added(experimentRule(scope));
+    expect(
+      publish([earlier, everywhere, staging], [rule, everywhere, staging]),
+    ).toEqual(["fr_new", "fr_earlier", "fr_everywhere", "fr_staging"]);
+  });
+
+  it("keeps an experiment rule for other environments last", () => {
+    const rule = added(
+      experimentRule({ allEnvironments: false, environments: ["staging"] }),
+    );
+    expect(publish([edited, staging], [everywhere, staging, rule])).toEqual([
+      "fr_everywhere",
+      "fr_staging",
+      "fr_new",
+    ]);
+  });
+
+  it("appends a rule of another type the draft added on top, as upstream does", () => {
+    const rule = added(forceRule({ allEnvironments: true }));
+    expect(publish([edited, staging], [rule, everywhere, staging])).toEqual([
+      "fr_everywhere",
+      "fr_staging",
+      "fr_new",
+    ]);
   });
 });
