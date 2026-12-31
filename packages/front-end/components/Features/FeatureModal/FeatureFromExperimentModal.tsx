@@ -899,14 +899,19 @@ export default function FeatureFromExperimentModal({
         <>
           <HelperText status="info">
             <Box>
-              A rule will be added to the bottom of the rule list
-              {withStagedChanges ? ", in a new draft" : ""}. For more control
-              over placement, add Experiment rules directly from the{" "}
+              A rule will be added to the{" "}
+              {ruleAllEnvironments ||
+              ruleSelectedEnvironments.includes("production")
+                ? "top"
+                : "bottom"}{" "}
+              of the rule list
+              {withStagedChanges ? ", in a new draft" : ""}. To move it, reorder
+              the rules on the{" "}
               <Link href={`/features/${existing}`} target="_blank">
                 Feature page
                 <PiArrowSquareOut className="ml-1" />
-              </Link>{" "}
-              instead.
+              </Link>
+              .
             </Box>
           </HelperText>
 

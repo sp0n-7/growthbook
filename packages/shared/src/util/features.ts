@@ -64,6 +64,7 @@ import {
   includeExperimentInPayload,
   naiveFlattenV1Rules,
   recursiveWalk,
+  ruleAppliesToEnv,
 } from ".";
 
 export const DRAFT_REVISION_STATUSES = [
@@ -1988,6 +1989,12 @@ export function threeWayMergeRule(
   );
 }
 
+// Citizen (DATA-121): a new experiment rule that applies to production goes
+// above the existing rules, where none of them can shadow it.
+export function goesAboveExistingRules(rule: FeatureRule): boolean {
+  return rule.type === "experiment-ref" && ruleAppliesToEnv(rule, "production");
+}
+
 function mergeRulesGranular(
   base: FeatureRule[],
   live: FeatureRule[],
@@ -2131,7 +2138,16 @@ function mergeRulesGranular(
   const secondary = useDraftOrder ? live : revision;
   const merged: FeatureRule[] = [];
   const placed = new Set<string>();
-  for (const rule of [...primary, ...secondary]) {
+  // Citizen (DATA-121): rules the draft added on top (see above) stay on top
+  // when the walk follows live's order.
+  const added = (r: FeatureRule) => !baseById.has(r.id) && !liveById.has(r.id);
+  const firstKept = revision.findIndex(
+    (r) => !added(r) || !goesAboveExistingRules(r),
+  );
+  const onTop = useDraftOrder
+    ? []
+    : revision.slice(0, firstKept === -1 ? revision.length : firstKept);
+  for (const rule of [...onTop, ...primary, ...secondary]) {
     if (placed.has(rule.id)) continue;
     placed.add(rule.id);
     const winner = winners.get(rule.id);

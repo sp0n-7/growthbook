@@ -1,7 +1,7 @@
 import omit from "lodash/omit";
 import { FeatureInterface, FeatureRule } from "shared/types/feature";
 import { FeatureRevisionInterface } from "shared/types/feature-revision";
-import { ruleAppliesToEnv } from "shared/util";
+import { goesAboveExistingRules, ruleAppliesToEnv } from "shared/util";
 
 /**
  * Env-scoped CRUD helpers for the v2 flat `FeatureRule[]` array.
@@ -157,6 +157,17 @@ export function insertRuleBefore(
   const idx = anchorRuleId ? rules.findIndex((r) => r.id === anchorRuleId) : -1;
   if (idx === -1) return [...rules, rule];
   return [...rules.slice(0, idx), rule, ...rules.slice(idx)];
+}
+
+// Citizen (DATA-121): a new experiment rule that applies to production goes
+// first. Every other new rule is placed as upstream places it.
+export function insertNewRule(
+  rules: FeatureRule[],
+  rule: FeatureRule,
+  anchorRuleId?: string,
+): FeatureRule[] {
+  if (goesAboveExistingRules(rule)) return [rule, ...rules];
+  return insertRuleBefore(rules, rule, anchorRuleId);
 }
 
 // Remove a rule by its stable id. Removes globally regardless of scope,
