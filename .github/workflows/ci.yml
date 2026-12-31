@@ -88,12 +88,18 @@ jobs:
           cache-dependency-path: "packages/stats/requirements.txt"
 
       - name: Install python dependencies
+        # Citizen: GitHub-hosted runners share /opt/pipx between accounts and pipx
+        # refuses to install there, so pipx gets a directory of its own.
         run: |
+          echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"
+          export PATH="$PIPX_BIN_DIR:$PATH"
           pip install pipx
           pipx install poetry
           poetry config virtualenvs.in-project true
         env:
           CI: true
+          PIPX_HOME: ${{ runner.temp }}/pipx
+          PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
 
       - name: Cache poetry dependencies
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
