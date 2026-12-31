@@ -14,7 +14,10 @@ import {
   validateAndFixCondition,
 } from "shared/util";
 import { getScopedSettings } from "shared/settings";
-import { generateTrackingKey, getEqualWeights } from "shared/experiments";
+import {
+  generateExperimentTrackingKey,
+  getEqualWeights,
+} from "shared/experiments";
 import { kebabCase, debounce } from "lodash";
 import { Box, Flex, Heading, Separator } from "@radix-ui/themes";
 import {
@@ -726,9 +729,9 @@ const NewExperimentForm: FC<NewExperimentFormProps> = ({
     availableTemplates.length >= 1;
 
   const { currentProjectIsDemo } = useDemoDataSourceProject();
-  const [linkNameWithTrackingKey, setLinkNameWithTrackingKey] = useState(
-    !settings.experimentKeyRegexValidator,
-  );
+  // Citizen (DATA-120): the key follows the name even when the org enforces a
+  // key format, because a name that fits our convention is a valid key.
+  const [linkNameWithTrackingKey, setLinkNameWithTrackingKey] = useState(true);
 
   let header = isNewExperiment
     ? `Add New ${isBandit ? "Bandit" : "Experiment"}`
@@ -986,7 +989,7 @@ const NewExperimentForm: FC<NewExperimentFormProps> = ({
                   form.setValue("trackingKey", "");
                   return;
                 }
-                const trackingKey = await generateTrackingKey(
+                const trackingKey = await generateExperimentTrackingKey(
                   { name: val },
                   async (key: string) =>
                     (experiments.find((exp) => exp.trackingKey === key) as

@@ -8,7 +8,7 @@ import {
   hasVisualChanges,
 } from "shared/util";
 import {
-  generateTrackingKey,
+  generateExperimentTrackingKey,
   getLatestPhaseVariations,
 } from "shared/experiments";
 import { v4 as uuidv4 } from "uuid";
@@ -949,7 +949,7 @@ export async function createExperiment({
   if (!data.name) throw new Error("Cannot create experiment with empty name!");
 
   if (!data.trackingKey) {
-    data.trackingKey = await generateTrackingKey(
+    data.trackingKey = await generateExperimentTrackingKey(
       data,
       async (key: string) => await getExperimentByTrackingKey(context, key),
     );
